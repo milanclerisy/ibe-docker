@@ -1,0 +1,161 @@
+services:
+  api:
+    build:
+      context: ./ibe-api
+      dockerfile: Dockerfile
+    container_name: ibe-api
+    ports:
+      - "3001:3000"
+    volumes:
+      - ./ibe-api:/home/node/app
+      - /home/node/app/node_modules
+    environment:
+      NODE_ENV: development
+      DB_HOST: host.docker.internal
+      DB_PORT: 5433
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_NAME: ibe_954_dev
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      # CHOKIDAR_USEPOLLING: true
+    depends_on:
+      - redis
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+  
+  admin: 
+    build:
+      context: ./ibe-admin
+      dockerfile: Dockerfile
+    container_name: ibe-admin
+    ports:
+      - "4200:4200"
+    volumes:
+      - ./ibe-admin:/home/node/app
+      - /home/node/app/node_modules
+    environment:
+      NODE_ENV: development
+      IBE_API_URL: http://host.docker.internal:3001
+      IBE_API_BASIC_AUTH_USER: ibeu
+      IBE_API_BASIC_AUTH_PWD: ibep
+      RUNNING_IN_DOCKER: true
+      # CHOKIDAR_USEPOLLING: true #for hot reload to work angular app on docker
+    depends_on:
+      - api
+      - cron
+      - webhook
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  frontend:
+    build:
+      context: ./ibe-frontend
+      dockerfile: Dockerfile
+    container_name: ibe-frontend
+    ports:
+      - "3071:8080"
+    volumes:
+      - ./ibe-frontend:/home/node/app
+      - /home/node/app/node_modules
+    environment:
+      NODE_ENV: development
+      API_URL: http://172.24.0.1:3001/
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      PORT: 3002
+      CHOKIDAR_USEPOLLING: true
+      DOCKER_ENV_LOCAL: true
+      IBE_PORT_DOCKER: 3071
+    depends_on:
+      - api
+      - redis
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  frontend-copy:
+    build:
+      context: ./ibe-frontend
+      dockerfile: Dockerfile
+    container_name: ibe-frontend-copy
+    ports:
+      - "30165:8080"
+    volumes:
+    - ./ibe-frontend:/home/node/app
+    - /home/node/app/node_modules
+    environment:
+      NODE_ENV: development
+      API_URL: http://172.24.0.1:3001/
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      PORT: 3002
+      CHOKIDAR_USEPOLLING: true
+      DOCKER_ENV_LOCAL: true
+      IBE_PORT_DOCKER: 30165
+    depends_on:
+      - api
+      - redis
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+  
+  webhook:
+    build:
+      context: ./ibe-api
+      dockerfile: Dockerfile
+    container_name: ibe-webhook
+    ports:
+      - "3003:3000"
+    volumes:
+      - ./ibe-api:/app
+      - /app/node_modules
+    environment:
+      NODE_ENV: development
+      DB_HOST: host.docker.internal
+      DB_PORT: 5433
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_NAME: ibe_954_dev
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      BASE_URL: "http://localhost:3003"
+      SERVER_URL: "http://localhost:3003"
+    depends_on:
+      - redis
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+  cron:
+    build:
+      context: ./ibe-api
+      dockerfile: Dockerfile
+    container_name: ibe-cron
+    ports:
+      - "3002:3000"
+    volumes:
+      - ./ibe-api:/app
+      - /app/node_modules
+    environment:
+      NODE_ENV: development
+      DB_HOST: host.docker.internal
+      DB_PORT: 5433
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_NAME: ibe_954_dev
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      BASE_URL: "http://localhost:3002"
+      SERVER_URL: "http://localhost:3002"
+    depends_on:
+      - redis
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  redis:
+    image: redis:7
+    container_name: ibe-redis
+    ports:
+      - "6381:6379"
+    volumes:
+      - redis_data:/data
+
+volumes:
+  redis_data:
