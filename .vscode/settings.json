@@ -1,0 +1,16 @@
+{
+  // Allow Quick Open and search to include files listed in .gitignore
+  // so Ctrl+P can find files across the workspace.
+  "search.useIgnoreFiles": false,
+  "search.useGlobalIgnoreFiles": false,
+  "search.useParentIgnoreFiles": false,
+
+  // Keep a minimal files.exclude so explorer stays tidy but doesn't hide project folders
+  "files.exclude": {
+    "**/.git": true,
+    "**/.DS_Store": true
+  },
+
+  // Explicitly control search.exclude (empty means no extra exclusions)
+  "search.exclude": {}
+}

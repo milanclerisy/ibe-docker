@@ -8,14 +8,14 @@ services:
       - "3001:3000"
     volumes:
       - ./ibe-api:/home/node/app
-      - /home/node/app/node_modules
+      - api_node_modules:/home/node/app/node_modules
     environment:
       NODE_ENV: development
       DB_HOST: host.docker.internal
       DB_PORT: 5433
       DB_USER: postgres
       DB_PASSWORD: postgres
-      DB_NAME: ibe_954_dev
+      DB_NAME: ibe_978_1_dev
       REDIS_HOST: redis
       REDIS_PORT: 6379
       # CHOKIDAR_USEPOLLING: true
@@ -23,6 +23,9 @@ services:
       - redis
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    networks:
+      ibe-network:
+        ipv4_address: 172.28.0.10 #static ip for ibe-api service
   
   admin: 
     build:
@@ -33,9 +36,9 @@ services:
       - "4200:4200"
     volumes:
       - ./ibe-admin:/home/node/app
-      - /home/node/app/node_modules
+      - admin_node_modules:/home/node/app/node_modules
     environment:
-      NODE_ENV: development
+      NODE_ENV: development #production, development
       IBE_API_URL: http://host.docker.internal:3001
       IBE_API_BASIC_AUTH_USER: ibeu
       IBE_API_BASIC_AUTH_PWD: ibep
@@ -47,6 +50,8 @@ services:
       - webhook
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    networks:
+      - ibe-network
 
   frontend:
     build:
@@ -57,10 +62,10 @@ services:
       - "3071:8080"
     volumes:
       - ./ibe-frontend:/home/node/app
-      - /home/node/app/node_modules
+      - frontend_node_modules:/home/node/app/node_modules
     environment:
-      NODE_ENV: development
-      API_URL: http://172.24.0.1:3001/
+      NODE_ENV: development #production, development
+      API_URL: http://172.28.0.10:3000/ #Use only IP no localhost and no docker.internal.host. Use the internal port (3000) of ibe-api, not the host port (3001) along with ibe-api container IP in docker network. Here http://172.28.0.10:3000 and http://localhost:3001 both will work.
       REDIS_HOST: redis
       REDIS_PORT: 6379
       PORT: 3002
@@ -72,8 +77,10 @@ services:
       - redis
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    networks:
+      - ibe-network
 
-  frontend-copy:
+  frontend-copy: #service name
     build:
       context: ./ibe-frontend
       dockerfile: Dockerfile
@@ -82,10 +89,10 @@ services:
       - "30165:8080"
     volumes:
     - ./ibe-frontend:/home/node/app
-    - /home/node/app/node_modules
+    - frontend_node_modules:/home/node/app/node_modules
     environment:
-      NODE_ENV: development
-      API_URL: http://172.24.0.1:3001/
+      NODE_ENV: development #production, development
+      API_URL: http://172.28.0.10:3000/ # we can use service's ip 172.24.0.1:3001 (with external port) instead of service name (ibe-api)
       REDIS_HOST: redis
       REDIS_PORT: 6379
       PORT: 3002
@@ -95,6 +102,8 @@ services:
     depends_on:
       - api
       - redis
+    networks:
+      - ibe-network
     extra_hosts:
       - "host.docker.internal:host-gateway"
   
@@ -106,21 +115,25 @@ services:
     ports:
       - "3003:3000"
     volumes:
-      - ./ibe-api:/app
-      - /app/node_modules
+      - ./ibe-api:/home/node/app
+      - webhook_node_modules:/home/node/app/node_modules
     environment:
-      NODE_ENV: development
+      NODE_ENV: development #production, development
       DB_HOST: host.docker.internal
       DB_PORT: 5433
       DB_USER: postgres
       DB_PASSWORD: postgres
-      DB_NAME: ibe_954_dev
+      DB_NAME: ibe_978_1_dev
       REDIS_HOST: redis
       REDIS_PORT: 6379
       BASE_URL: "http://localhost:3003"
       SERVER_URL: "http://localhost:3003"
+      DOCKER_ENV_LOCAL: true
+      WEBHOOK_PORT_DOCKER: 3002
     depends_on:
       - redis
+    networks:
+      - ibe-network
     extra_hosts:
       - "host.docker.internal:host-gateway"
   cron:
@@ -131,15 +144,15 @@ services:
     ports:
       - "3002:3000"
     volumes:
-      - ./ibe-api:/app
-      - /app/node_modules
+      - ./ibe-api:/home/node/app
+      - cron_node_modules:/home/node/app/node_modules
     environment:
-      NODE_ENV: development
+      NODE_ENV: development #production, development
       DB_HOST: host.docker.internal
       DB_PORT: 5433
       DB_USER: postgres
       DB_PASSWORD: postgres
-      DB_NAME: ibe_954_dev
+      DB_NAME: ibe_978_1_dev
       REDIS_HOST: redis
       REDIS_PORT: 6379
       BASE_URL: "http://localhost:3002"
@@ -148,6 +161,8 @@ services:
       - redis
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    networks:
+      - ibe-network
 
   redis:
     image: redis:7
@@ -156,6 +171,21 @@ services:
       - "6381:6379"
     volumes:
       - redis_data:/data
+    networks:
+      - ibe-network
+
+networks:
+  ibe-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+          gateway: 172.28.0.1
 
 volumes:
   redis_data:
+  api_node_modules:
+  admin_node_modules:
+  frontend_node_modules:
+  webhook_node_modules:
+  cron_node_modules:
